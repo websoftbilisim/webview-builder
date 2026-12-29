@@ -1,0 +1,56 @@
+name: WebView APK Builder
+
+on:
+  repository_dispatch:
+    types: [build_apk]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu Indir
+        uses: actions/checkout@v4
+
+      - name: Java 17 Kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Gradle Kur
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+
+      - name: Bilgileri ve Gorselleri Uygula
+        run: |
+          APP_NAME="${{ github.event.client_payload.app_name }}"
+          SITE_URL="${{ github.event.client_payload.site_url }}"
+          PKG_NAME="${{ github.event.client_payload.package_name }}"
+          THEME_COLOR="${{ github.event.client_payload.theme_color }}"
+          ICON_URL="${{ github.event.client_payload.icon_url }}"
+          SPLASH_URL="${{ github.event.client_payload.splash_url }}"
+
+          sed -i "s|{{APP_NAME}}|$APP_NAME|g" app/src/main/res/values/strings.xml
+          sed -i "s|{{SITE_URL}}|$SITE_URL|g" app/src/main/res/values/strings.xml
+          sed -i "s|{{THEME_COLOR}}|$THEME_COLOR|g" app/src/main/res/values/colors.xml
+          sed -i "s|{{PACKAGE_NAME}}|$PKG_NAME|g" app/build.gradle
+
+          mkdir -p app/src/main/res/drawable
+          if [ -n "$ICON_URL" ]; then
+            curl -L "$ICON_URL" -o app/src/main/res/drawable/ic_logo.png
+          fi
+          if [ -n "$SPLASH_URL" ]; then
+            curl -L "$SPLASH_URL" -o app/src/main/res/drawable/splash_bg.png
+          fi
+
+      - name: APK Derle
+        run: gradle assembleDebug
+
+      - name: APKyi Sitenize Geri Gonder
+        run: |
+          curl -X POST "${{ github.event.client_payload.callback_url }}" \
+            -F "job_id=${{ github.event.client_payload.job_id }}" \
+            -F "secret=WEBSOFT_APK_2026" \
+            -F "apk=@app/build/outputs/apk/debug/app-debug.apk"
