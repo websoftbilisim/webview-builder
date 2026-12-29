@@ -4,6 +4,9 @@ on:
   repository_dispatch:
     types: [build_apk]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -48,9 +51,9 @@ jobs:
       - name: APK Derle
         run: gradle assembleDebug
 
-      - name: APKyi Sitenize Geri Gonder
-        run: |
-          curl --http1.1 --retry 3 -X POST "${{ github.event.client_payload.callback_url }}" \
-            -F "job_id=${{ github.event.client_payload.job_id }}" \
-            -F "secret=WEBSOFT_APK_2026" \
-            -F "apk=@app/build/outputs/apk/debug/app-debug.apk"
+      - name: APK Dosyasini GitHub Release Olarak Yayinla
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.client_payload.job_id }}
+          name: ${{ github.event.client_payload.app_name }} (${{ github.event.client_payload.job_id }})
+          files: app/build/outputs/apk/debug/app-debug.apk
