@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace '{{PACKAGE_NAME}}'
+    namespace 'com.webview.app'
     compileSdk 34
 
     defaultConfig {
