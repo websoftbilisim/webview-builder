@@ -1,4 +1,4 @@
-name: WebView APK Builder
+name: WebView APK & AAB Builder
 
 on:
   repository_dispatch:
@@ -48,12 +48,27 @@ jobs:
             curl -L "$SPLASH_URL" -o app/src/main/res/drawable/splash_bg.png
           fi
 
-      - name: APK Derle
-        run: gradle assembleDebug
+      - name: Imzalama Anahtari (Keystore) Olustur
+        run: |
+          keytool -genkey -v -keystore app/release.keystore -alias websoft_key \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass 123456 -keypass 123456 \
+            -dname "CN=Websoft, OU=IT, O=Websoft Bilisim, L=Mersin, ST=Mersin, C=TR"
 
-      - name: APK Dosyasini GitHub Release Olarak Yayinla
+      - name: APK ve Imzali AAB Derle
+        run: |
+          gradle assembleDebug
+          gradle bundleRelease -Pandroid.injected.signing.store.file=$PWD/app/release.keystore \
+            -Pandroid.injected.signing.store.password=123456 \
+            -Pandroid.injected.signing.key.alias=websoft_key \
+            -Pandroid.injected.signing.key.password=123456
+
+      - name: Dosyalari GitHub Release Olarak Yayinla
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.client_payload.job_id }}
           name: ${{ github.event.client_payload.app_name }} (${{ github.event.client_payload.job_id }})
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/bundle/release/app-release.aab
+            app/release.keystore
