@@ -50,7 +50,7 @@ jobs:
 
       - name: APKyi Sitenize Geri Gonder
         run: |
-          curl -X POST "${{ github.event.client_payload.callback_url }}" \
+          curl --http1.1 --retry 3 -X POST "${{ github.event.client_payload.callback_url }}" \
             -F "job_id=${{ github.event.client_payload.job_id }}" \
             -F "secret=WEBSOFT_APK_2026" \
             -F "apk=@app/build/outputs/apk/debug/app-debug.apk"
