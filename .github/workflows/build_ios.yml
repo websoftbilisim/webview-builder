@@ -7,9 +7,15 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-ios-${{ github.event.client_payload.job_id }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-14
+    timeout-minutes: 15
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -44,7 +50,7 @@ jobs:
             curl -L "$ICON_URL" -o raw_icon.png || true
             if [ -s raw_icon.png ]; then
               sips -z 1024 1024 raw_icon.png --out ios/Sources/Assets.xcassets/AppIcon.appiconset/icon-1024.png || true
-              cat > ios/Sources/Assets.xcassets/AppIcon.appiconset/Contents.json <<'EOF'
+              cat << 'EOF' > ios/Sources/Assets.xcassets/AppIcon.appiconset/Contents.json
           {
             "images": [
               {
@@ -54,7 +60,10 @@ jobs:
                 "size": "1024x1024"
               }
             ],
-            "info": { "author": "xcode", "version": 1 }
+            "info": {
+              "author": "xcode",
+              "version": 1
+            }
           }
           EOF
             fi
