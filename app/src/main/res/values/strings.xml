@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">{{APP_NAME}}</string>
+    <string name="site_url">{{SITE_URL}}</string>
+</resources>
