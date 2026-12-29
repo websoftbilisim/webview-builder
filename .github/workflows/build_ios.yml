@@ -1,0 +1,91 @@
+name: Build iOS WebView
+
+on:
+  repository_dispatch:
+    types: [build_ios]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Set variables & Inject Config
+        env:
+          JOB_ID: ${{ github.event.client_payload.job_id }}
+          APP_NAME: ${{ github.event.client_payload.app_name }}
+          SITE_URL: ${{ github.event.client_payload.site_url }}
+          BUNDLE_ID: ${{ github.event.client_payload.package_name }}
+          THEME_COLOR: ${{ github.event.client_payload.theme_color }}
+          ICON_URL: ${{ github.event.client_payload.icon_url }}
+        run: |
+          echo "JOB_ID=$JOB_ID" >> $GITHUB_ENV
+          echo "APP_NAME=$APP_NAME" >> $GITHUB_ENV
+          echo "BUNDLE_ID=$BUNDLE_ID" >> $GITHUB_ENV
+
+          # Site URL ve Tema Rengini Swift koduna enjekte et
+          sed -i '' "s|__SITE_URL__|$SITE_URL|g" ios/Sources/ContentView.swift
+          sed -i '' "s|__THEME_COLOR__|$THEME_COLOR|g" ios/Sources/ContentView.swift
+
+          # project.yml içine uygulama adı ve Bundle ID yaz
+          sed -i '' "s|__APP_NAME__|$APP_NAME|g" ios/project.yml
+          sed -i '' "s|__BUNDLE_ID__|$BUNDLE_ID|g" ios/project.yml
+
+          # İkon indir ve 1024x1024 AppIcon olarak yerleştir
+          if [ -n "$ICON_URL" ]; then
+            mkdir -p ios/Sources/Assets.xcassets/AppIcon.appiconset
+            curl -L "$ICON_URL" -o raw_icon.png || true
+            if [ -s raw_icon.png ]; then
+              sips -z 1024 1024 raw_icon.png --out ios/Sources/Assets.xcassets/AppIcon.appiconset/icon-1024.png || true
+              cat > ios/Sources/Assets.xcassets/AppIcon.appiconset/Contents.json <<'EOF'
+          {
+            "images": [
+              {
+                "filename": "icon-1024.png",
+                "idiom": "universal",
+                "platform": "ios",
+                "size": "1024x1024"
+              }
+            ],
+            "info": { "author": "xcode", "version": 1 }
+          }
+          EOF
+            fi
+          fi
+
+      - name: Generate Xcode Project & Build Unsigned IPA
+        run: |
+          cd ios
+          xcodegen generate
+          xcodebuild -project WebViewApp.xcodeproj \
+            -scheme WebViewApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            build
+
+          cd ..
+          mkdir -p Payload
+          cp -r ios/build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -r app-unsigned.ipa Payload
+
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.JOB_ID }}
+          name: "Build ${{ env.JOB_ID }}"
+          files: |
+            app-unsigned.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
