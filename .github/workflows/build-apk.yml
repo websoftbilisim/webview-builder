@@ -34,11 +34,20 @@ jobs:
           THEME_COLOR="${{ github.event.client_payload.theme_color }}"
           ICON_URL="${{ github.event.client_payload.icon_url }}"
           SPLASH_URL="${{ github.event.client_payload.splash_url }}"
+          VERSION_CODE="${{ github.event.client_payload.version_code }}"
+          VERSION_NAME="${{ github.event.client_payload.version_name }}"
 
           sed -i "s|{{APP_NAME}}|$APP_NAME|g" app/src/main/res/values/strings.xml
           sed -i "s|{{SITE_URL}}|$SITE_URL|g" app/src/main/res/values/strings.xml
           sed -i "s|{{THEME_COLOR}}|$THEME_COLOR|g" app/src/main/res/values/colors.xml
           sed -i "s|{{PACKAGE_NAME}}|$PKG_NAME|g" app/build.gradle
+
+          if [ -n "$VERSION_CODE" ]; then
+            sed -i "s|versionCode 2|versionCode $VERSION_CODE|g" app/build.gradle
+          fi
+          if [ -n "$VERSION_NAME" ]; then
+            sed -i "s|versionName \"1.0.1\"|versionName \"$VERSION_NAME\"|g" app/build.gradle
+          fi
 
           mkdir -p app/src/main/res/drawable
           if [ -n "$ICON_URL" ]; then
@@ -48,12 +57,20 @@ jobs:
             curl -L "$SPLASH_URL" -o app/src/main/res/drawable/splash_bg.png
           fi
 
-      - name: Imzalama Anahtari (Keystore) Olustur
+      - name: Imzalama Anahtari (Keystore) Olustur veya Indir
         run: |
-          keytool -genkey -v -keystore app/release.keystore -alias websoft_key \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass 123456 -keypass 123456 \
-            -dname "CN=Websoft, OU=IT, O=Websoft Bilisim, L=Mersin, ST=Mersin, C=TR"
+          KEYSTORE_URL="${{ github.event.client_payload.keystore_url }}"
+
+          if [ -n "$KEYSTORE_URL" ]; then
+            echo "Mevcut keystore indiriliyor (Güncelleme modu)..."
+            curl -L "$KEYSTORE_URL" -o app/release.keystore
+          else
+            echo "Yeni keystore olusturuluyor (İlk kurulum modu)..."
+            keytool -genkey -v -keystore app/release.keystore -alias websoft_key \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass 123456 -keypass 123456 \
+              -dname "CN=Websoft, OU=IT, O=Websoft Bilisim, L=Mersin, ST=Mersin, C=TR"
+          fi
 
       - name: APK ve Imzali AAB Derle
         run: |
